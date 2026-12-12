@@ -10,7 +10,7 @@ require (
 	github.com/coder/websocket v1.8.13
 	github.com/coreos/go-oidc/v3 v3.14.1
 	github.com/jackc/pgx/v5 v5.11.0
-	github.com/klauspost/compress v1.20.1
+	github.com/klauspost/compress v1.20.2
 	golang.org/x/oauth2 v0.30.0
 	modernc.org/sqlite v1.38.2
 )
