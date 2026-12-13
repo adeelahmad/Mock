@@ -3,6 +3,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath, URL } from 'node:url';
+import { gtmId, gtmScript } from './site/.vitepress/gtm.ts';
 
 // Static site: works from any sub-path (GitHub Pages included) because every
 // asset is referenced relatively and data files go through import.meta.env.BASE_URL.
@@ -15,6 +16,8 @@ export default defineConfig({
   base: './',
   plugins: [
     react(),
+    // Google Tag Manager on the Pages build only (GTM_ID from pages.yml); see site/.vitepress/gtm.ts.
+    { name: 'gtm', transformIndexHtml: () => (gtmId ? [{ tag: 'script', children: gtmScript(gtmId), injectTo: 'head-prepend' }] : []) },
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
