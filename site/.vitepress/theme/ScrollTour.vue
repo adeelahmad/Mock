@@ -2,7 +2,7 @@
 // The home page's scroll tour (see tour.ts for the timeline math). A sticky stage pinned over a tall
 // track: first the practice screen flies together from its parts, then each feature takes one screen
 // of scroll, the camera easing into the part of the real screenshot that shows it. Reduced motion
-// gets the same story as a plain stacked list.
+// still scrubs with the scroll, opacity only (no tilt, zoom or slide); ?motion=static gives a stacked list.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { withBase } from 'vitepress';
 import {
@@ -91,6 +91,7 @@ const tileStyle = (k: (typeof tiles)[number]) => ({
 
 const track = ref<HTMLElement | null>(null);
 const mode = ref<'play' | 'static'>('play');
+const still = ref(false);   // prefers-reduced-motion: still scrubbed by scroll, but nothing tilts, zooms or slides
 const t = ref(0);
 let target = 0, cur = 0, raf = 0, vh = 0, top0 = 0, len = 0;
 
@@ -114,7 +115,11 @@ function onResize() { measure(); onScroll(); }
 
 let mq: MediaQueryList | null = null;
 function applyMotion() {
-  mode.value = mq?.matches && !/[?&]motion=full\b/.test(location.search) ? 'static' : 'play';
+  // Like the reference tour, reduced motion still plays with the scroll, gently: opacity only.
+  // ?motion=static forces the stacked list, ?motion=full the full motion.
+  const q = location.search;
+  mode.value = /[?&]motion=static\b/.test(q) ? 'static' : 'play';
+  still.value = !!mq?.matches && !/[?&]motion=full\b/.test(q);
 }
 onMounted(() => {
   mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -143,13 +148,14 @@ const cam = computed(() => camera(t.value, steps));
 const outro = computed(() => ramp(t.value, U - 0.75, U - 0.25));
 
 const planeStyle = computed(() => {
-  const e = a.value, o = outro.value;
+  const e = still.value ? 1 : a.value, o = still.value ? 0 : outro.value;
   const s = (0.72 + 0.28 * e) * (1 - 0.12 * o);
   return { transform: `rotateX(${52 * (1 - e)}deg) rotateZ(${-28 * (1 - e)}deg) scale(${s}) translateY(${14 * (1 - e) - 6 * o}%)` };
 });
 const tileLook = (k: (typeof tiles)[number], i: number) => {
-  const e = a.value, r = 1 - e;
-  const appear = 0.35 + 0.65 * ramp(t.value, i * 0.05, i * 0.05 + 0.3);   // already there, faint, at t = 0
+  const e = still.value ? 1 : a.value, r = 1 - e;
+  const appear = still.value ? ramp(t.value, 0.1 + i * 0.15, 0.3 + i * 0.15)   // pieces light up one by one
+    : 0.35 + 0.65 * ramp(t.value, i * 0.05, i * 0.05 + 0.3);   // already there, faint, at t = 0
   return {
     ...tileStyle(k),
     opacity: t.value > INTRO + 0.02 ? 0 : appear,
@@ -159,28 +165,29 @@ const tileLook = (k: (typeof tiles)[number], i: number) => {
 };
 const bezel = computed(() => ramp(t.value, INTRO * 0.55, INTRO - 0.05));
 const screenOn = computed(() => (t.value >= INTRO ? 1 : 0));
-const camStyle = computed(() => ({ transformOrigin: `${cam.value.x}% ${cam.value.y}%`, transform: `scale(${cam.value.z})` }));
+const camStyle = computed(() => ({ transformOrigin: `${cam.value.x}% ${cam.value.y}%`, transform: `scale(${still.value ? 1 : cam.value.z})` }));
 const shotOpacity = (key: string) => layerLook(t.value, steps, key);
 const phoneOpacity = (key: string) => layerLook(t.value, steps, key, 'phone');
 const phoneIn = computed(() => {
   let o = 0; for (const k of Object.keys(PHONES)) o = Math.max(o, phoneOpacity(k));
   return o;
 });
-const phoneStyle = computed(() => ({ opacity: phoneIn.value, transform: `translate3d(0, ${(1 - phoneIn.value) * 18}%, 0)` }));
+const phoneStyle = computed(() => ({ opacity: phoneIn.value, transform: `translate3d(0, ${still.value ? 0 : (1 - phoneIn.value) * 18}%, 0)` }));
 const introCap = computed(() => 1 - ramp(t.value, INTRO * 0.35, INTRO * 0.7));
 const capStyle = (i: number) => {
   const v = captionLook(t.value, i), s = t.value - INTRO - i;
-  return { opacity: v, transform: `translate3d(0, ${(s < 0.5 ? 1 - v : v - 1) * 24}px, 0)`, visibility: v > 0.001 ? 'visible' : 'hidden' } as const;
+  return { opacity: v, transform: `translate3d(0, ${still.value ? 0 : (s < 0.5 ? 1 - v : v - 1) * 24}px, 0)`, visibility: v > 0.001 ? 'visible' : 'hidden' } as const;
 };
 const dot = (i: number) => (at.value.i === i ? 1 : 0);
 const hint = computed(() => 1 - clamp(t.value / 0.25));
+const bar = computed(() => clamp(t.value / U));
 const shotKeys = Object.keys(SHOTS);
 const phoneKeys = Object.keys(PHONES);
 </script>
 
 <template>
   <section class="mtour" aria-label="A tour of Mock">
-    <!-- reduced motion: the same story, stacked, nothing moves -->
+    <!-- ?motion=static: the same story, stacked, nothing moves -->
     <div v-if="mode === 'static'" class="mtour-static">
       <h2 class="mtour-h">Every part of your prep, in one loop.</h2>
       <figure v-for="st in steps" :key="st.id" class="mtour-fig">
@@ -196,6 +203,7 @@ const phoneKeys = Object.keys(PHONES);
 
     <div v-else ref="track" class="mtour-track" :style="{ height: trackHeight }">
       <div class="mtour-pin">
+        <div class="mtour-bar" aria-hidden="true"><i :style="{ transform: `scaleX(${bar})` }" /></div>
         <div class="mtour-intro" :style="{ opacity: introCap }" :aria-hidden="introCap < 0.5">
           <h2 class="mtour-h">Every part of your prep, in one loop.</h2>
           <p class="mtour-hint" :style="{ opacity: hint }">Scroll to take it apart</p>
@@ -305,6 +313,10 @@ const phoneKeys = Object.keys(PHONES);
 .mtour-dots { position: absolute; right: -2vw; top: 50%; transform: translateY(-50%); list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .mtour-dots li { width: 6px; height: 6px; border-radius: 50%; background: var(--mt-text); margin: 0; }
 
+/* how far through the tour, filled by the scroll */
+.mtour-bar { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: rgba(255,255,255,.08); z-index: 4; }
+.mtour-bar i { display: block; height: 100%; background: linear-gradient(90deg, #1a73e8, #f9ab00); transform-origin: 0 50%; }
+
 /* phones and narrow windows: the device on top, the words under it */
 @media (max-width: 959px) {
   .mtour-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; gap: 28px; }
@@ -318,7 +330,7 @@ const phoneKeys = Object.keys(PHONES);
   .mtour-intro { top: 5%; }
 }
 
-/* ---------- static (prefers-reduced-motion) ---------- */
+/* ---------- static (?motion=static) ---------- */
 .mtour-static { padding: 64px 24px; max-width: 1100px; margin: 0 auto; display: grid; gap: 48px; }
 .mtour-fig { margin: 0; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 32px; align-items: center; }
 .mtour-fig img { width: 100%; height: auto; border-radius: 10px; box-shadow: 0 0 0 1px rgba(255,255,255,.1); }
