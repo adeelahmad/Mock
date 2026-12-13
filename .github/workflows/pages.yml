@@ -22,6 +22,8 @@ concurrency:
 
 env:
   DOCS_BASE: /${{ github.event.repository.name }}/
+  # Google Tag Manager container for the docs and the app on Pages (empty = no tag).
+  GTM_ID: GTM-5B6VQHFZ
 
 jobs:
   build:

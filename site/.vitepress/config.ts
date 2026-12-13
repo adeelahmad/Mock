@@ -6,6 +6,7 @@ import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitepress';
 import { CSV_TEMPLATES } from '../../src/domain/csv-templates.ts';
+import { gtmId, gtmScript } from './gtm.ts';
 
 const base = process.env.DOCS_BASE ?? '/Mock/';
 
@@ -49,6 +50,7 @@ export default defineConfig({
     ['meta', { name: 'twitter:title', content: 'Mock - Voice interview practice' }],
     ['meta', { name: 'twitter:description', content: card }],
     ['meta', { name: 'twitter:image', content: origin + base + 'og.png' }],
+    ...(gtmId ? [['script', {}, gtmScript(gtmId)] as ['script', Record<string, string>, string]] : []),
   ],
   // The app is a separate build copied into /app/ at deploy time, so VitePress can't see it.
   ignoreDeadLinks: [/^\/app\/?/, /^\/samples\//],
