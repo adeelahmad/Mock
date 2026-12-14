@@ -427,3 +427,5 @@ Bug reports, areas CSVs for interview loops you know, and PRs are all welcome. S
 ## License
 
 [MIT](LICENSE)
+
+<img src="https://www.google-analytics.com/g/collect?v=2&amp;tid=G-RKFB16BPXJ&amp;cid=555.Mock&amp;en=page_view&amp;dl=https%3A%2F%2Fgithub.com%2Fadeelahmad%2FMock&amp;dt=Mock&amp;ep.repo=Mock" width="1" height="1" alt="">
